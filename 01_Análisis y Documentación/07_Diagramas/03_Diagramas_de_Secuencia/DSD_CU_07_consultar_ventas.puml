@@ -1,0 +1,58 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-07: Consultar ventas
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaVenta" as F
+control "controlador: ControladorVenta" as C
+control "sesion: Sesion" as S
+participant "repoVenta: RepositorioVenta" as RV
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [mientras se desea consultar]
+E -> F: 1. Ingresar fecha o período
+F -> C: consultar_ventas(desde, hasta)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+alt [FA1 — paso 2: fecha o período inválido]
+note right of C: Verificar fechas válidas y desde <= hasta.
+else [período válido]
+C -> RV: buscar_por_periodo(cuit, desde, hasta)
+activate RV
+RV --> C: ventas: list[Venta]
+deactivate RV
+note right of RV: El período incluye ambas fechas.
+end
+C --> F: ventas o error
+deactivate C
+alt [fecha o período inválido]
+F --> E: Solicitar corrección; volver al paso 1
+else [FA2 — paso 4: sin registros]
+F --> E: Informar que no hay ventas en el período
+else [hay registros]
+F -> F: mostrar_ventas(ventas)
+activate F
+F --> F: resultados mostrados
+deactivate F
+F --> E: 4. Mostrar resultados
+opt [usuario selecciona una venta]
+E -> F: Seleccionar venta para ver sus detalles
+F -> C: obtener_venta(id_venta)
+activate C
+C -> RV: buscar_por_id(cuit, id_venta)
+activate RV
+RV --> C: venta o None
+deactivate RV
+C --> F: venta con detalles o error
+deactivate C
+F --> E: Mostrar datos y detalles disponibles
+end
+end
+end
+@enduml

@@ -1,0 +1,192 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-06: Registrar venta
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaVenta" as F
+control "controlador: ControladorVenta" as C
+control "sesion: Sesion" as S
+entity "carrito: Carrito" as B
+participant "repoProducto: RepositorioProducto" as RP
+entity "producto: Producto" as P
+entity "venta: Venta" as V
+entity "detalle: DetalleVenta" as D
+control "unidad: UnidadDeTrabajo" as U
+participant "repoVenta: RepositorioVenta" as RV
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+note over E, F: El carrito contiene al menos un producto (CU-19).
+loop [hasta preparar una venta válida o finalizar]
+E -> F: 1. Solicitar registrar venta desde el carrito
+F -> C: preparar_venta()
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+C -> S: obtener_carrito()
+activate S
+S --> C: carrito
+deactivate S
+C -> B: esta_vacio()
+activate B
+B --> C: vacío: bool
+deactivate B
+note right of C: Validar cantidades positivas y carrito no vacío.
+loop [por producto del carrito, con cantidad acumulada]
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto o None
+deactivate RP
+opt [producto encontrado]
+C -> P: hay_stock(cantidad_total)
+activate P
+P --> C: suficiente: bool
+deactivate P
+end
+end
+alt [datos de todos los productos válidos y stock suficiente]
+create V
+C -> V: <<create>> Venta(usuario, negocio)
+loop [por cada ítem del carrito]
+create D
+C -> D: <<create>> DetalleVenta(id_producto, nombre histórico, cantidad, precio unitario)
+C -> D: calcular_subtotal()
+activate D
+D --> C: subtotal: Decimal
+deactivate D
+C -> V: agregar_detalle(detalle)
+activate V
+V --> C: detalle agregado
+deactivate V
+end
+C -> V: validar()
+activate V
+V --> C: sin error
+deactivate V
+C -> V: calcular_total()
+activate V
+V --> C: total: Decimal
+deactivate V
+else [FA1 — paso 2: stock insuficiente o producto no disponible]
+note right of C: Identificar los productos afectados; no guardar ni descontar stock.
+end
+C --> F: venta preparada o error
+deactivate C
+alt [FA1 — paso 2]
+F --> E: Informar productos afectados
+ref over E, F: CU-19 — Corregir carrito
+else [venta válida]
+F --> E: 3. Mostrar detalle y total; pedir confirmación
+end
+end
+opt [4. usuario confirma la venta preparada]
+E -> F: Confirmar venta
+F -> C: registrar_venta(venta)
+activate C
+C -> S: verificar_permiso("registrar_venta")
+activate S
+S --> C: autorizado
+deactivate S
+C -> U: iniciar_transaccion()
+activate U
+U --> C: transacción activa
+deactivate U
+loop [por producto de la venta, con cantidad acumulada]
+C -> RP: bloquear_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto bloqueado o None
+deactivate RP
+opt [producto disponible]
+C -> P: hay_stock(cantidad_total)
+activate P
+P --> C: suficiente: bool
+deactivate P
+end
+end
+alt [FA2 — paso 5: stock insuficiente o producto no disponible]
+C -> U: revertir()
+activate U
+U --> C: sin cambios
+deactivate U
+else [cambios del detalle confirmado requieren nueva confirmación]
+C -> U: revertir()
+activate U
+U --> C: sin cambios
+deactivate U
+note right of C: Preparar y confirmar nuevamente; no cambiar el precio confirmado en silencio.
+else [stock y detalle confirmado válidos]
+C -> V: validar()
+activate V
+V --> C: sin error
+deactivate V
+C -> V: asignar_fecha(fecha_actual)
+activate V
+V --> C: fecha asignada
+deactivate V
+C -> V: calcular_total()
+activate V
+V --> C: total: Decimal
+deactivate V
+C -> RV: guardar(venta)
+activate RV
+RV --> C: id_venta o error
+deactivate RV
+loop [por producto, mientras no haya errores]
+C -> P: disminuir_stock(cantidad_total)
+activate P
+P --> C: stock actualizado en memoria
+deactivate P
+C -> RP: actualizar(producto)
+activate RP
+RP --> C: guardado o error
+deactivate RP
+end
+alt [FA3 — paso 5: error al guardar]
+C -> U: revertir()
+activate U
+U --> C: sin cambios; conservar carrito
+deactivate U
+else [todo guardado correctamente]
+C -> U: confirmar()
+activate U
+U --> C: transacción confirmada
+deactivate U
+C -> B: vaciar()
+activate B
+B --> C: carrito vacío
+deactivate B
+end
+end
+C --> F: venta confirmada o error
+deactivate C
+alt [venta registrada]
+F -> C: obtener_alertas_stock()
+activate C
+note right of C: Productos afectados por la venta recién confirmada.
+loop [por cada producto afectado]
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto actualizado
+deactivate RP
+C -> P: tiene_stock_bajo()
+activate P
+P --> C: stock <= stock_minimo
+deactivate P
+end
+C --> F: productos con alerta
+deactivate C
+F --> E: 6. Confirmar venta y mostrar alertas
+F -> F: mostrar_carrito(carrito)
+activate F
+F --> F: carrito vacío mostrado
+deactivate F
+else [venta no registrada]
+F --> E: Informar error; conservar carrito para corregir o reintentar
+ref over E, F: CU-19 — Corregir carrito si corresponde
+end
+end
+@enduml

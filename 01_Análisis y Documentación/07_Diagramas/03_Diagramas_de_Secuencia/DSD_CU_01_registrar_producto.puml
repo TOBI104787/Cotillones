@@ -1,0 +1,74 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-01: Registrar producto
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaProducto" as F
+control "controlador: ControladorProducto" as C
+control "sesion: Sesion" as S
+participant "repoCategoria: RepositorioCategoria" as RC
+participant "repoProducto: RepositorioProducto" as RP
+entity "producto: Producto" as P
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta que los datos sean válidos o el usuario desista]
+E -> F: 1. Ingresar nombre, precio, stock, categoría e imagen opcional
+F -> C: validar_registro(datos)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario: Usuario (negocio)
+deactivate S
+C -> S: verificar_permiso("registrar_producto")
+activate S
+S --> C: autorizado
+deactivate S
+note right of C: Valida campos obligatorios, precio, stock y mínimo establecido.
+opt [campos y valores válidos]
+C -> RC: buscar_por_id(cuit, id_categoria)
+activate RC
+RC --> C: categoria o None
+deactivate RC
+end
+C --> F: validación correcta o error
+deactivate C
+alt [FA1 — paso 2: faltan datos]
+F --> E: Indicar campos faltantes; completar y volver a validar
+else [FA2 — paso 2: precio inválido]
+F --> E: Informar error y solicitar precio válido
+E -> F: Ingresar un precio válido (se repite la validación)
+else [otros datos inválidos]
+F --> E: Indicar error de validación; no se permite continuar
+else [datos válidos]
+F --> E: 3. Mostrar datos y pedir confirmación
+end
+end
+opt [4. usuario confirma datos válidos]
+E -> F: Confirmar registro
+F -> C: registrar_producto(datos)
+activate C
+C -> C: validar_registro(datos)
+activate C
+C --> C: sin error o excepción
+deactivate C
+alt [validación correcta]
+create P
+C -> P: <<create>> Producto(datos, categoria, negocio)
+C -> P: validar_datos()
+activate P
+P --> C: sin error
+deactivate P
+C -> RP: guardar(producto)
+activate RP
+RP --> C: id_producto o error
+deactivate RP
+note right of C: Incorporar el identificador devuelto al objeto.
+end
+C --> F: producto registrado o error
+deactivate C
+F --> E: 5. Informar resultado del registro
+end
+@enduml

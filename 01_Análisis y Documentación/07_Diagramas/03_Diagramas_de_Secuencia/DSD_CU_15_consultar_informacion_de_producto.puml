@@ -1,0 +1,53 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-15: Consultar información de producto
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaProducto" as F
+control "controlador: ControladorProducto" as C
+control "sesion: Sesion" as S
+participant "repoProducto: RepositorioProducto" as RP
+entity "producto: Producto" as P
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+ref over E, F: CU-04 — Buscar producto por nombre (FA1: sin coincidencias)
+opt [usuario selecciona un producto de los resultados]
+E -> F: 2. Seleccionar producto
+F -> C: obtener_producto(id_producto)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto o None
+deactivate RP
+opt [producto disponible]
+C -> P: tiene_stock_bajo()
+activate P
+P --> C: stock_bajo: bool
+deactivate P
+end
+C --> F: producto o error
+deactivate C
+alt [FA2 — paso 3: producto no disponible]
+F --> E: Informar que ya no existe; volver a CU-04
+else [producto disponible]
+F -> F: mostrar_producto(producto)
+activate F
+F --> F: datos mostrados
+deactivate F
+F --> E: 4. Mostrar nombre, precio, stock, mínimo, categoría e imagen si existe
+opt [stock <= stock_minimo]
+F -> F: mostrar_alerta_stock(producto)
+activate F
+F --> F: alerta mostrada
+deactivate F
+end
+end
+end
+@enduml

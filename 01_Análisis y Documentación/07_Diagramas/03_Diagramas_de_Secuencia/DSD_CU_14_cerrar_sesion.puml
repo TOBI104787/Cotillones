@@ -1,0 +1,52 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-14: Cerrar sesión
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaMenu" as F
+control "controlador: ControladorAutenticacion" as C
+control "sesion: Sesion" as S
+entity "carrito: Carrito" as B
+boundary "acceso: PantallaAcceso" as A
+note over E, F: Precondición: sesión iniciada.
+E -> F: 1. Solicitar cerrar sesión
+F -> F: solicitar_cierre_sesion()
+activate F
+F --> F: solicitud de confirmación
+deactivate F
+note right of F: La advertencia forma parte de la confirmación si hay carrito pendiente.\nSe aplica la política de descarte propuesta.
+F --> E: 2. Pedir confirmación; advertir del descarte de productos pendientes si corresponde (FA1)
+opt [3. usuario confirma]
+E -> F: Confirmar cierre
+F -> C: cerrar_sesion()
+activate C
+C -> S: obtener_carrito()
+activate S
+S --> C: carrito
+deactivate S
+C -> B: esta_vacio()
+activate B
+B --> C: vacío: bool
+deactivate B
+opt [carrito pendiente]
+C -> B: vaciar()
+activate B
+B --> C: carrito vacío
+deactivate B
+end
+C -> S: cerrar()
+activate S
+S --> C: sesión finalizada
+deactivate S
+C --> F: sesión cerrada
+deactivate C
+F -> A: mostrar_inicio_sesion()
+activate A
+A --> F: pantalla de acceso mostrada
+deactivate A
+F --> E: 4. Volver al inicio de sesión
+end
+@enduml

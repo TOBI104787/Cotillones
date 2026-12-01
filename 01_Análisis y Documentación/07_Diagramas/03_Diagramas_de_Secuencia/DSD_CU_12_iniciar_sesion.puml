@@ -1,0 +1,59 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-12: Iniciar sesión
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaAcceso" as F
+control "controlador: ControladorAutenticacion" as C
+participant "repoUsuario: RepositorioUsuario" as RU
+participant "seguridad: Seguridad" as H
+control "sesion: Sesion" as S
+entity "usuario: Usuario" as N
+note over E, F: Precondición: cuenta registrada y sesión no iniciada.
+loop [hasta iniciar sesión o desistir]
+E -> F: 1. Ingresar usuario y contraseña
+F -> C: iniciar_sesion(nombre_de_usuario, contrasena)
+activate C
+opt [campos presentes]
+C -> RU: buscar_por_nombre_usuario(nombre_de_usuario)
+activate RU
+RU --> C: usuario o None
+deactivate RU
+opt [usuario encontrado]
+C -> H: verificar_hash(contrasena, hash_guardado)
+activate H
+H --> C: coincide: bool
+deactivate H
+end
+end
+alt [FA1 — paso 2: datos faltantes o credenciales incorrectas]
+note right of C: No revelar si el nombre de usuario existe.
+else [credenciales correctas]
+C -> N: obtener_tipo()
+activate N
+N --> C: tipo de usuario
+deactivate N
+note right of C: Identificar negocio y permisos según la política de acceso.
+alt [FA2 — paso 3: acceso no autorizado]
+note right of C: No iniciar sesión.
+else [acceso autorizado]
+C -> S: iniciar(usuario)
+activate S
+S --> C: sesión iniciada
+deactivate S
+end
+end
+C --> F: usuario autenticado o error
+deactivate C
+alt [sesión iniciada]
+F --> E: 4. Habilitar funciones autorizadas
+else [credenciales incorrectas]
+F --> E: Informar que no se pudo iniciar sesión; repetir paso 1
+else [acceso no autorizado]
+F --> E: Informar acceso no habilitado; finalizar
+end
+end
+@enduml

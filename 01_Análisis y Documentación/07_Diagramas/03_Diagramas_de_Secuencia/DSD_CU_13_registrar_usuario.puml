@@ -1,0 +1,83 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-13: Registrar usuario
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaAcceso" as F
+control "controlador: ControladorAutenticacion" as C
+participant "repoNegocio: RepositorioNegocio" as RN
+participant "repoUsuario: RepositorioUsuario" as RU
+participant "seguridad: Seguridad" as H
+control "unidad: UnidadDeTrabajo" as U
+entity "usuario: Usuario" as N
+note over E, F: Precondición: negocio registrado y política de alta satisfecha.
+note right of C: Política de autorización y asignación de rol pendiente.\nEl solicitante no elige sus propios privilegios.
+loop [hasta validar o desistir]
+E -> F: 1. Ingresar datos personales, usuario, contraseña y negocio
+F -> C: validar_alta(datos)
+activate C
+C -> RN: buscar_por_cuit(cuit)
+activate RN
+RN --> C: negocio o None
+deactivate RN
+C -> RU: buscar_por_nombre_usuario(nombre_de_usuario)
+activate RU
+RU --> C: usuario o None
+deactivate RU
+note right of C: Validar campos, negocio, unicidad y autorización del alta.
+C --> F: validación correcta o error
+deactivate C
+alt [FA1 — paso 2: datos inválidos o faltantes]
+F --> E: Indicar datos a corregir
+else [FA2 — paso 2: nombre existente]
+F --> E: Solicitar otro nombre de usuario
+else [FA3 — paso 3: alta no autorizada]
+F --> E: Informar que no se puede registrar; finalizar
+else [alta autorizada]
+F --> E: 3. Mostrar datos no sensibles y pedir confirmación
+end
+end
+opt [4. confirma alta autorizada]
+E -> F: Confirmar registro
+F -> C: registrar_usuario(datos)
+activate C
+C -> U: iniciar_transaccion()
+activate U
+U --> C: transacción activa
+deactivate U
+C -> C: validar_alta(datos)
+activate C
+C --> C: sin error o excepción
+deactivate C
+alt [alta válida y autorizada]
+C -> H: generar_hash(contrasena)
+activate H
+H --> C: hash seguro
+deactivate H
+create N
+C -> N: <<create>> AdministradorSistema o TrabajadorNegocio (según política)
+note right of N: Tipo concreto determinado por la política.\nUsuario es abstracta; no se instancia directamente.
+C -> RU: guardar(usuario)
+activate RU
+RU --> C: guardado o error
+deactivate RU
+end
+alt [alta guardada correctamente]
+C -> U: confirmar()
+activate U
+U --> C: cuenta registrada
+deactivate U
+else [error o restricción]
+C -> U: revertir()
+activate U
+U --> C: sin cambios
+deactivate U
+end
+C --> F: usuario registrado o error
+deactivate C
+F --> E: 5. Informar resultado; no iniciar sesión automáticamente
+end
+@enduml

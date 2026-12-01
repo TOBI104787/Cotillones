@@ -1,0 +1,378 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDiagrama de clases de diseño — Python y MariaDB
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 45
+hide circle
+hide empty members
+
+package "Presentación" {
+  class PantallaAcceso <<boundary>> {
+    +mostrar_inicio_sesion()
+    +mostrar_registro_usuario()
+  }
+  class PantallaMenu <<boundary>> {
+    +mostrar_opciones()
+    +solicitar_cierre_sesion()
+  }
+  class PantallaProducto <<boundary>> {
+    +mostrar_formulario()
+    +mostrar_resultados(productos: list[Producto])
+    +mostrar_producto(producto: Producto)
+    +mostrar_alerta_stock(producto: Producto)
+    +solicitar_confirmacion(): bool
+  }
+  class PantallaCategoria <<boundary>> {
+    +mostrar_formulario()
+    +mostrar_resultados(categorias: list[Categoria])
+    +solicitar_opcion_eliminacion(): OpcionEliminacion
+    +solicitar_confirmacion(): bool
+  }
+  class PantallaVenta <<boundary>> {
+    +mostrar_carrito(carrito: Carrito)
+    +mostrar_ventas(ventas: list[Venta])
+    +solicitar_confirmacion(): bool
+  }
+  class PantallaGasto <<boundary>> {
+    +mostrar_formulario()
+    +mostrar_gastos(gastos: list[Gasto])
+    +solicitar_confirmacion(): bool
+  }
+  class PantallaReporte <<boundary>> {
+    +mostrar_resumen(resumen: ResumenIngresosEgresos)
+    +mostrar_reporte(reporte: ReporteVentas)
+  }
+}
+
+package "Aplicación" {
+  class Sesion <<control>> {
+    -usuario: Usuario | None
+    -carrito: Carrito | None
+    +iniciar(usuario: Usuario): None
+    +obtener_usuario(): Usuario
+    +obtener_carrito(): Carrito
+    +verificar_permiso(accion: str): bool
+    +cerrar(): None
+  }
+  class ControladorAutenticacion <<control>> {
+    +iniciar_sesion(nombre_de_usuario: str, contrasena: str): Usuario
+    +validar_alta(datos: dict): None
+    +registrar_usuario(datos: dict): Usuario
+    +cerrar_sesion(): None
+  }
+  class ControladorProducto <<control>> {
+    +validar_registro(datos: dict): None
+    +registrar_producto(datos: dict): Producto
+    +buscar_producto(nombre: str): list[Producto]
+    +obtener_producto(id_producto: int): Producto
+    +validar_modificacion(id_producto: int, cambios: dict): None
+    +modificar_producto(id_producto: int, cambios: dict): Producto
+    +verificar_eliminacion(id_producto: int): bool
+    +eliminar_producto(id_producto: int): None
+    +consultar_stock(id_producto: int): tuple[int, int, bool]
+  }
+  enum OpcionEliminacion {
+    DEJAR_SIN_CATEGORIA
+    ELIMINAR_PRODUCTOS
+  }
+  class ControladorCategoria <<control>> {
+    +validar_registro(datos: dict): None
+    +registrar_categoria(datos: dict): Categoria
+    +buscar_categoria(nombre: str): list[Categoria]
+    +obtener_categoria(id_categoria: int): Categoria
+    +validar_modificacion(id_categoria: int, cambios: dict): None
+    +modificar_categoria(id_categoria: int, cambios: dict): Categoria
+    +consultar_productos_asociados(id_categoria: int): list[Producto]
+    +verificar_eliminacion(id_categoria: int, opcion: OpcionEliminacion): bool
+    +eliminar_categoria(id_categoria: int, opcion: OpcionEliminacion): None
+  }
+  class ControladorCarrito <<control>> {
+    +agregar_producto(id_producto: int, cantidad: int): Carrito
+    +modificar_cantidad(id_producto: int, cantidad: int): Carrito
+    +quitar_producto(id_producto: int): Carrito
+    +obtener_carrito(): Carrito
+  }
+  class ControladorVenta <<control>> {
+    +preparar_venta(): Venta
+    +registrar_venta(venta: Venta): Venta
+    +consultar_ventas(desde: date, hasta: date): list[Venta]
+    +obtener_venta(id_venta: int): Venta
+    +obtener_alertas_stock(): list[Producto]
+  }
+  class ControladorGasto <<control>> {
+    +validar_registro(datos: dict): None
+    +registrar_gasto(datos: dict): Gasto
+    +consultar_gastos(desde: date, hasta: date): list[Gasto]
+  }
+  class ControladorReporte <<control>> {
+    +generar_resumen(desde: date, hasta: date): ResumenIngresosEgresos
+    +generar_reporte_ventas(desde: date, hasta: date): ReporteVentas
+  }
+  class Seguridad <<service>> {
+    +generar_hash(contrasena: str): str
+    +verificar_hash(contrasena: str, hash_guardado: str): bool
+  }
+}
+
+package "Dominio" {
+  class Provincia <<entity>> {
+    -id_provincia: int
+    -nombre: str
+  }
+  class Localidad <<entity>> {
+    -id_localidad: int
+    -nombre: str
+    -provincia: Provincia
+  }
+  class Negocio <<entity>> {
+    -cuit: str
+    -nombre: str
+    -direccion: str
+    -clave_de_acceso_hash: str
+    -localidad: Localidad
+  }
+  abstract class Usuario <<entity>> {
+    -dni: str
+    -nombre: str
+    -apellido: str
+    -correo_electronico: str | None
+    -telefono: str | None
+    -nombre_de_usuario: str
+    -contrasena_hash: str
+    -negocio: Negocio
+    +obtener_nombre_completo(): str
+    {abstract} +obtener_tipo(): str
+  }
+  class AdministradorSistema <<entity>> {
+    +obtener_tipo(): str
+  }
+  class TrabajadorNegocio <<entity>> {
+    +obtener_tipo(): str
+  }
+  class Categoria <<entity>> {
+    -id_categoria: int | None
+    -nombre: str
+    -imagen: bytes | None
+    -negocio: Negocio
+    +validar_datos(): None
+    +modificar_datos(cambios: dict): None
+  }
+  class Producto <<entity>> {
+    -id_producto: int | None
+    -nombre: str
+    -precio: Decimal
+    -stock: int
+    -stock_minimo: int
+    -imagen: bytes | None
+    -categoria: Categoria | None
+    -negocio: Negocio
+    +validar_datos(): None
+    +modificar_datos(cambios: dict): None
+    +quitar_categoria(): None
+    +hay_stock(cantidad: int): bool
+    +disminuir_stock(cantidad: int): None
+    +tiene_stock_bajo(): bool
+  }
+  class Carrito <<temporal>> {
+    -negocio: Negocio
+    -items: list[ItemCarrito]
+    +agregar_producto(producto: Producto, cantidad: int): None
+    +modificar_cantidad(producto: Producto, cantidad: int): None
+    +quitar_producto(id_producto: int): None
+    +obtener_cantidad(id_producto: int): int
+    +calcular_total(): Decimal
+    +esta_vacio(): bool
+    +vaciar(): None
+  }
+  class ItemCarrito <<temporal>> {
+    -id_producto: int
+    -nombre_producto: str
+    -cantidad: int
+    -precio_unitario: Decimal
+    +modificar_cantidad(cantidad: int): None
+    +calcular_subtotal(): Decimal
+  }
+  class Venta <<entity>> {
+    -id_venta: int | None
+    -fecha: datetime | None
+    -usuario: Usuario
+    -negocio: Negocio
+    -detalles: list[DetalleVenta]
+    +agregar_detalle(detalle: DetalleVenta): None
+    +validar(): None
+    +calcular_total(): Decimal
+    +asignar_fecha(fecha: datetime): None
+  }
+  class DetalleVenta <<entity>> {
+    -id_detalle: int | None
+    -id_producto: int
+    -nombre_producto: str
+    -cantidad: int
+    -precio_unitario: Decimal
+    +calcular_subtotal(): Decimal
+  }
+  class Gasto <<entity>> {
+    -id_gasto: int | None
+    -descripcion: str
+    -fecha: date
+    -monto: Decimal
+    -negocio: Negocio
+    +validar_datos(): None
+  }
+  class ResumenIngresosEgresos <<calculado>> {
+    -negocio: Negocio
+    -fecha_desde: date
+    -fecha_hasta: date
+    -ingresos: Decimal
+    -egresos: Decimal
+    +calcular_ingresos(ventas: list[Venta]): Decimal
+    +calcular_egresos(gastos: list[Gasto]): Decimal
+    +calcular_balance(): Decimal
+  }
+  class ReporteVentas <<calculado>> {
+    -negocio: Negocio
+    -fecha_desde: date
+    -fecha_hasta: date
+    -ventas: list[Venta]
+    +contar_ventas(): int
+    +calcular_total_ventas(): Decimal
+  }
+
+  Provincia "1" -- "0..*" Localidad
+  Localidad "1" -- "0..*" Negocio
+  Negocio "1" -- "0..*" Usuario
+  Usuario <|-- AdministradorSistema
+  Usuario <|-- TrabajadorNegocio
+  Negocio "1" -- "0..*" Categoria
+  Negocio "1" -- "0..*" Producto
+  Categoria "0..1" -- "0..*" Producto
+  Negocio "1" -- "0..*" Venta
+  Usuario "1" -- "0..*" Venta
+  Venta "1" *-- "1..*" DetalleVenta
+  Producto "1" -- "0..*" DetalleVenta
+  Negocio "1" -- "0..*" Gasto
+  Negocio "1" -- "0..*" Carrito
+  Carrito "1" *-- "0..*" ItemCarrito
+  Producto "1" -- "0..*" ItemCarrito
+  Carrito ..> Venta : origina
+  Negocio "1" -- "0..*" ResumenIngresosEgresos
+  Negocio "1" -- "0..*" ReporteVentas
+  ResumenIngresosEgresos ..> Venta
+  ResumenIngresosEgresos ..> Gasto
+  ReporteVentas "0..*" --> "0..*" Venta : consulta
+}
+
+package "Persistencia — MariaDB" {
+  class ConexionBD <<repository>> {
+    +conectar(): None
+    +obtener_conexion(): Connection
+    +cerrar(): None
+  }
+  class UnidadDeTrabajo <<service>> {
+    +iniciar_transaccion(): None
+    +confirmar(): None
+    +revertir(): None
+  }
+  class RepositorioUsuario <<repository>> {
+    +buscar_por_nombre_usuario(nombre: str): Usuario | None
+    +guardar(usuario: Usuario): None
+  }
+  class RepositorioNegocio <<repository>> {
+    +buscar_por_cuit(cuit: str): Negocio | None
+  }
+  class RepositorioProducto <<repository>> {
+    +guardar(producto: Producto): int
+    +buscar_por_id(cuit: str, id_producto: int): Producto | None
+    +buscar_por_nombre(cuit: str, nombre: str): list[Producto]
+    +buscar_por_categoria(cuit: str, id_categoria: int): list[Producto]
+    +bloquear_por_id(cuit: str, id_producto: int): Producto | None
+    +actualizar(producto: Producto): None
+    +eliminar(cuit: str, id_producto: int): None
+  }
+  class RepositorioCategoria <<repository>> {
+    +guardar(categoria: Categoria): int
+    +buscar_por_id(cuit: str, id_categoria: int): Categoria | None
+    +buscar_por_nombre(cuit: str, nombre: str): list[Categoria]
+    +existe_nombre(cuit: str, nombre: str, excluir_id: int | None): bool
+    +actualizar(categoria: Categoria): None
+    +eliminar(cuit: str, id_categoria: int): None
+  }
+  class RepositorioVenta <<repository>> {
+    +guardar(venta: Venta): int
+    +buscar_por_id(cuit: str, id_venta: int): Venta | None
+    +buscar_por_periodo(cuit: str, desde: date, hasta: date): list[Venta]
+    +existe_venta_con_producto(cuit: str, id_producto: int): bool
+  }
+  class RepositorioGasto <<repository>> {
+    +guardar(gasto: Gasto): int
+    +buscar_por_periodo(cuit: str, desde: date, hasta: date): list[Gasto]
+  }
+  UnidadDeTrabajo --> ConexionBD
+  RepositorioUsuario --> ConexionBD
+  RepositorioNegocio --> ConexionBD
+  RepositorioProducto --> ConexionBD
+  RepositorioCategoria --> ConexionBD
+  RepositorioVenta --> ConexionBD
+  RepositorioGasto --> ConexionBD
+}
+
+PantallaAcceso --> ControladorAutenticacion
+PantallaMenu --> ControladorAutenticacion
+PantallaProducto --> ControladorProducto
+PantallaProducto --> ControladorCarrito
+PantallaCategoria --> ControladorCategoria
+PantallaVenta --> ControladorCarrito
+PantallaVenta --> ControladorVenta
+PantallaGasto --> ControladorGasto
+PantallaReporte --> ControladorReporte
+
+Sesion --> Usuario
+Sesion "1" *-- "0..1" Carrito
+ControladorAutenticacion --> Sesion
+ControladorAutenticacion --> Seguridad
+ControladorAutenticacion --> RepositorioUsuario
+ControladorAutenticacion --> RepositorioNegocio
+ControladorAutenticacion --> UnidadDeTrabajo
+ControladorProducto --> Sesion
+ControladorProducto --> RepositorioProducto
+ControladorProducto --> RepositorioCategoria
+ControladorProducto --> RepositorioVenta
+ControladorProducto --> UnidadDeTrabajo
+ControladorCategoria --> Sesion
+ControladorCategoria --> RepositorioCategoria
+ControladorCategoria --> RepositorioProducto
+ControladorCategoria --> RepositorioVenta
+ControladorCategoria --> UnidadDeTrabajo
+ControladorCategoria ..> OpcionEliminacion
+ControladorCarrito --> Sesion
+ControladorCarrito --> RepositorioProducto
+ControladorVenta --> Sesion
+ControladorVenta --> RepositorioVenta
+ControladorVenta --> RepositorioProducto
+ControladorVenta --> UnidadDeTrabajo
+ControladorGasto --> Sesion
+ControladorGasto --> RepositorioGasto
+ControladorReporte --> Sesion
+ControladorReporte --> RepositorioVenta
+ControladorReporte --> RepositorioGasto
+
+note bottom of Producto
+  precio > 0; stock >= 0
+  stock_minimo >= 0
+  Alerta cuando stock <= stock_minimo.
+  No se elimina si tiene ventas.
+end note
+note bottom of DetalleVenta
+  Nombre, cantidad y precio históricos.
+  Se conservan al modificar el producto.
+end note
+note bottom of UnidadDeTrabajo
+  Los repositorios participantes comparten
+  la misma conexión y transacción.
+  Ante un error se revierten los cambios.
+end note
+@enduml

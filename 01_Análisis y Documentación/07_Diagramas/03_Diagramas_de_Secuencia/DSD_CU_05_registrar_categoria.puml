@@ -1,0 +1,64 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-05: Registrar categoría
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaCategoria" as F
+control "controlador: ControladorCategoria" as C
+control "sesion: Sesion" as S
+participant "repoCategoria: RepositorioCategoria" as RC
+entity "categoria: Categoria" as K
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta validar o desistir]
+E -> F: 1. Ingresar nombre e imagen opcional
+F -> C: validar_registro(datos)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+opt [datos obligatorios válidos]
+C -> RC: existe_nombre(cuit, nombre, None)
+activate RC
+RC --> C: existe: bool
+deactivate RC
+end
+C --> F: validación correcta o error
+deactivate C
+alt [FA1 — paso 2: datos faltantes o inválidos]
+F --> E: Indicar campos a corregir
+else [FA2 — paso 2: categoría existente]
+F --> E: Solicitar otro nombre
+else [datos válidos]
+F --> E: 3. Mostrar datos y pedir confirmación
+end
+end
+opt [4. confirma datos válidos]
+E -> F: Confirmar registro
+F -> C: registrar_categoria(datos)
+activate C
+C -> C: validar_registro(datos)
+activate C
+C --> C: sin error o excepción
+deactivate C
+alt [validación correcta]
+create K
+C -> K: <<create>> Categoria(nombre, imagen, negocio)
+C -> K: validar_datos()
+activate K
+K --> C: sin error
+deactivate K
+C -> RC: guardar(categoria)
+activate RC
+RC --> C: id_categoria o error
+deactivate RC
+end
+C --> F: categoria registrada o error
+deactivate C
+F --> E: 5. Informar resultado
+end
+@enduml

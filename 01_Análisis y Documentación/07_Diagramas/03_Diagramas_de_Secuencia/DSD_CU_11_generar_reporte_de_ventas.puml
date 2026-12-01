@@ -1,0 +1,57 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-11: Generar reporte de ventas
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaReporte" as F
+control "controlador: ControladorReporte" as C
+control "sesion: Sesion" as S
+participant "repoVenta: RepositorioVenta" as RV
+entity "reporte: ReporteVentas" as T
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta indicar un período válido o desistir]
+E -> F: 1. Ingresar fecha inicial y final
+F -> C: generar_reporte_ventas(desde, hasta)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+alt [FA1 — paso 2: período inválido]
+note right of C: Rechazar fechas inválidas o invertidas.
+else [período válido]
+C -> RV: buscar_por_periodo(cuit, desde, hasta)
+activate RV
+RV --> C: ventas con detalles
+deactivate RV
+create T
+C -> T: <<create>> ReporteVentas(negocio, desde, hasta, ventas)
+C -> T: contar_ventas()
+activate T
+T --> C: cantidad
+deactivate T
+C -> T: calcular_total_ventas()
+activate T
+T --> C: total: Decimal
+deactivate T
+opt [FA2 — paso 3: sin ventas]
+note right of T: Cantidad y total iguales a cero.
+end
+end
+C --> F: reporte o error
+deactivate C
+alt [período inválido]
+F --> E: Solicitar corrección de fechas
+else [reporte generado]
+F -> F: mostrar_reporte(reporte)
+activate F
+F --> F: reporte mostrado
+deactivate F
+F --> E: 5. Mostrar ventas, detalles, cantidad y total; avisar si no hay registros
+end
+end
+@enduml

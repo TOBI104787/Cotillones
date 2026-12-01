@@ -1,0 +1,102 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-17: Modificar categoría
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaCategoria" as F
+control "controlador: ControladorCategoria" as C
+control "sesion: Sesion" as S
+participant "repoCategoria: RepositorioCategoria" as RC
+entity "categoria: Categoria" as K
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta encontrar coincidencias o finalizar]
+E -> F: 1. Buscar categoria por nombre
+F -> C: buscar_categoria(nombre)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+C -> RC: buscar_por_nombre(cuit, nombre)
+activate RC
+RC --> C: categorias: list[Categoria]
+deactivate RC
+C --> F: categorias
+deactivate C
+alt [FA1 — paso 2: sin coincidencias]
+F --> E: Informar que no se encontró; repetir búsqueda
+else [hay coincidencias]
+F --> E: 2. Mostrar resultados
+end
+end
+opt [se selecciona un resultado]
+E -> F: 3. Seleccionar categoria
+F -> C: obtener_categoria(id_categoria)
+activate C
+C -> RC: buscar_por_id(cuit, id_categoria)
+activate RC
+RC --> C: categoria o None
+deactivate RC
+C --> F: categoria o error
+deactivate C
+opt [categoría disponible]
+F --> E: 4. Mostrar datos actuales
+loop [hasta validar cambios o desistir]
+E -> F: 5. Elegir nombre o imagen e ingresar nuevos datos
+F -> C: validar_modificacion(id_categoria, cambios)
+activate C
+C -> RC: buscar_por_id(cuit, id_categoria)
+activate RC
+RC --> C: categoria actual
+deactivate RC
+opt [se modifica el nombre]
+C -> RC: existe_nombre(cuit, nombre, id_categoria)
+activate RC
+RC --> C: existe: bool
+deactivate RC
+end
+C --> F: validación correcta o error
+deactivate C
+alt [FA2 — paso 6: datos inválidos o nombre duplicado]
+F --> E: Indicar error y volver al paso 5
+else [datos válidos]
+F --> E: 6. Mostrar cambios y pedir confirmación
+end
+end
+opt [7. confirma cambios válidos]
+E -> F: Confirmar modificación
+F -> C: modificar_categoria(id_categoria, cambios)
+activate C
+C -> C: validar_modificacion(id_categoria, cambios)
+activate C
+C --> C: sin error o excepción
+deactivate C
+alt [validación correcta]
+C -> RC: buscar_por_id(cuit, id_categoria)
+activate RC
+RC --> C: categoria
+deactivate RC
+C -> K: modificar_datos(cambios)
+activate K
+K --> C: datos seleccionados modificados
+deactivate K
+C -> K: validar_datos()
+activate K
+K --> C: sin error
+deactivate K
+C -> RC: actualizar(categoria)
+activate RC
+RC --> C: guardado o error
+deactivate RC
+end
+C --> F: categoria actualizada o error
+deactivate C
+F --> E: 8. Informar resultado
+end
+end
+end
+@enduml

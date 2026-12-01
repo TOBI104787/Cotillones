@@ -1,0 +1,66 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-10: Generar resumen de ingresos y egresos
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaReporte" as F
+control "controlador: ControladorReporte" as C
+control "sesion: Sesion" as S
+participant "repoVenta: RepositorioVenta" as RV
+participant "repoGasto: RepositorioGasto" as RG
+entity "resumen: ResumenIngresosEgresos" as R
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta indicar un período válido o desistir]
+E -> F: 1. Ingresar fecha inicial y final
+F -> C: generar_resumen(desde, hasta)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+alt [FA1 — paso 2: período inválido]
+note right of C: Rechazar fechas inválidas o invertidas.
+else [período válido]
+C -> RV: buscar_por_periodo(cuit, desde, hasta)
+activate RV
+RV --> C: ventas
+deactivate RV
+C -> RG: buscar_por_periodo(cuit, desde, hasta)
+activate RG
+RG --> C: gastos
+deactivate RG
+opt [FA2 — paso 3: lista de ventas o gastos vacía]
+note right of C: La suma de una lista vacía es cero; continuar.
+end
+create R
+C -> R: <<create>> ResumenIngresosEgresos(negocio, desde, hasta)
+C -> R: calcular_ingresos(ventas)
+activate R
+R --> C: ingresos: Decimal
+deactivate R
+C -> R: calcular_egresos(gastos)
+activate R
+R --> C: egresos: Decimal
+deactivate R
+C -> R: calcular_balance()
+activate R
+R --> C: balance: Decimal
+deactivate R
+end
+C --> F: resumen o error
+deactivate C
+alt [período inválido]
+F --> E: Solicitar corrección de fechas
+else [resumen generado]
+F -> F: mostrar_resumen(resumen)
+activate F
+F --> F: resumen mostrado
+deactivate F
+F --> E: 6. Mostrar período, ingresos, egresos y balance
+end
+end
+@enduml

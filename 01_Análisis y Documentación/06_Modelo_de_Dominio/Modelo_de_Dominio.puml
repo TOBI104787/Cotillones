@@ -1,0 +1,128 @@
+@startuml
+ title Sistema de Gestión para Cotillones\nModelo de dominio
+ top to bottom direction
+ skinparam shadowing false
+ skinparam classAttributeIconSize 0
+ skinparam classBackgroundColor #FFFFFF
+ skinparam classBorderColor #333333
+ skinparam ArrowColor #333333
+ skinparam linetype polyline
+ skinparam nodesep 45
+ skinparam ranksep 55
+ hide empty members
+ hide circle
+
+ class Provincia {
+   id_provincia : Entero
+   nombre : Cadena
+ }
+ class Localidad {
+   id_localidad : Entero
+   nombre : Cadena
+ }
+ class Negocio {
+   cuit : Cadena
+   nombre : Cadena
+   direccion : Cadena
+   clave_de_acceso_hash : Cadena
+ }
+ abstract class Usuario {
+   dni : Cadena
+   nombre : Cadena
+   apellido : Cadena
+   correo_electronico : Cadena
+   telefono : Cadena
+   nombre_de_usuario : Cadena
+   contrasena_hash : Cadena
+ }
+ class AdministradorSistema
+ class TrabajadorNegocio
+ class Categoria {
+   id_categoria : Entero
+   nombre : Cadena
+   imagen : Binario [0..1]
+ }
+ class Producto {
+   id_producto : Entero
+   nombre : Cadena
+   precio : Decimal
+   stock : Entero
+   stock_minimo : Entero
+   imagen : Binario [0..1]
+ }
+ class Venta {
+   id_venta : Entero
+   fecha : FechaHora
+   /total : Decimal
+ }
+ class DetalleVenta {
+   id_detalle : Entero
+   nombre_producto : Cadena
+   cantidad : Entero
+   precio_unitario : Decimal
+   /subtotal : Decimal
+ }
+ class Gasto {
+   id_gasto : Entero
+   descripcion : Cadena
+   fecha : Fecha
+   monto : Decimal
+ }
+ class Carrito <<temporal>> {
+   /total : Decimal
+ }
+ class ItemCarrito <<temporal>> {
+   nombre_producto : Cadena
+   cantidad : Entero
+   precio_unitario : Decimal
+   /subtotal : Decimal
+ }
+ class ResumenIngresosEgresos <<calculado>> {
+   fecha_desde : Fecha
+   fecha_hasta : Fecha
+   /ingresos : Decimal
+   /egresos : Decimal
+   /balance : Decimal
+ }
+ class ReporteVentas <<calculado>> {
+   fecha_desde : Fecha
+   fecha_hasta : Fecha
+   /cantidad_ventas : Entero
+   /total_ventas : Decimal
+ }
+
+ Provincia "1" -- "0..*" Localidad : comprende
+ Localidad "1" -- "0..*" Negocio : ubica
+ Negocio "1" -- "0..*" Usuario : tiene
+ Usuario <|-- AdministradorSistema
+ Usuario <|-- TrabajadorNegocio
+ Negocio "1" -- "0..*" Categoria : organiza
+ Negocio "1" -- "0..*" Producto : posee
+ Categoria "0..1" -- "0..*" Producto : clasifica
+ Negocio "1" -- "0..*" Venta : registra
+ Usuario "1" -- "0..*" Venta : realiza
+ Venta "1" *-- "1..*" DetalleVenta : contiene
+ Producto "1" -- "0..*" DetalleVenta : corresponde a
+ Negocio "1" -- "0..*" Gasto : registra
+ Negocio "1" -- "0..*" Carrito : corresponde a
+ Carrito "1" *-- "0..*" ItemCarrito : contiene
+ Producto "1" -- "0..*" ItemCarrito : corresponde a
+ Carrito ..> Venta : al confirmar, origina
+ Negocio "1" -- "0..*" ResumenIngresosEgresos : consultado en
+ Negocio "1" -- "0..*" ReporteVentas : consultado en
+ ResumenIngresosEgresos ..> Venta : calcula ingresos
+ ResumenIngresosEgresos ..> Gasto : calcula egresos
+ ReporteVentas ..> Venta : consulta
+
+ note bottom of Producto
+   {stock >= 0; precio > 0}
+   Alerta: stock <= stock_minimo.
+   Puede quedar sin categoría.
+   Si tiene ventas, no se elimina.
+ end note
+ note bottom of DetalleVenta
+   Conserva el nombre y precio
+   del producto al vender.
+   {cantidad > 0}
+ end note
+@enduml

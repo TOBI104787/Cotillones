@@ -1,0 +1,46 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-09: Consultar gastos
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaGasto" as F
+control "controlador: ControladorGasto" as C
+control "sesion: Sesion" as S
+participant "repoGasto: RepositorioGasto" as RG
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [mientras se desea consultar]
+E -> F: 1. Ingresar fecha o período
+F -> C: consultar_gastos(desde, hasta)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+alt [FA1 — paso 2: fecha o período inválido]
+note right of C: Verificar fechas válidas y desde <= hasta.
+else [período válido]
+C -> RG: buscar_por_periodo(cuit, desde, hasta)
+activate RG
+RG --> C: gastos: list[Gasto]
+deactivate RG
+note right of RG: El período incluye ambas fechas.
+end
+C --> F: gastos o error
+deactivate C
+alt [fecha o período inválido]
+F --> E: Solicitar corrección; volver al paso 1
+else [FA2 — paso 4: sin registros]
+F --> E: Informar que no hay gastos en el período
+else [hay registros]
+F -> F: mostrar_gastos(gastos)
+activate F
+F --> F: resultados mostrados
+deactivate F
+F --> E: 4. Mostrar resultados
+end
+end
+@enduml

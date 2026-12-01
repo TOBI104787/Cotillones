@@ -1,0 +1,100 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-03: Eliminar producto
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaProducto" as F
+control "controlador: ControladorProducto" as C
+control "sesion: Sesion" as S
+participant "repoProducto: RepositorioProducto" as RP
+participant "repoVenta: RepositorioVenta" as RV
+control "unidad: UnidadDeTrabajo" as U
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta encontrar coincidencias o finalizar]
+E -> F: 1. Buscar producto por nombre
+F -> C: buscar_producto(nombre)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+C -> RP: buscar_por_nombre(cuit, nombre)
+activate RP
+RP --> C: productos: list[Producto]
+deactivate RP
+C --> F: productos
+deactivate C
+alt [FA1 — paso 2: sin coincidencias]
+F --> E: Informar que no se encontró; repetir búsqueda
+else [hay coincidencias]
+F --> E: 2. Mostrar resultados
+end
+end
+opt [se selecciona un resultado]
+E -> F: 3. Seleccionar producto
+F -> C: obtener_producto(id_producto)
+activate C
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto o None
+deactivate RP
+C --> F: producto o error
+deactivate C
+opt [producto disponible]
+F -> C: verificar_eliminacion(id_producto)
+activate C
+C -> RV: existe_venta_con_producto(cuit, id_producto)
+activate RV
+RV --> C: asociado: bool
+deactivate RV
+C --> F: permitido = no asociado
+deactivate C
+alt [FA2 — paso 4: asociado a ventas]
+F --> E: Informar que no se puede eliminar
+else [sin ventas]
+F --> E: 4. Mostrar producto y pedir confirmación
+opt [5. confirma]
+E -> F: Confirmar eliminación
+F -> C: eliminar_producto(id_producto)
+activate C
+C -> U: iniciar_transaccion()
+activate U
+U --> C: transacción activa
+deactivate U
+C -> RP: bloquear_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto o None
+deactivate RP
+C -> RV: existe_venta_con_producto(cuit, id_producto)
+activate RV
+RV --> C: asociado
+deactivate RV
+alt [existe y no tiene ventas]
+C -> RP: eliminar(cuit, id_producto)
+activate RP
+RP --> C: eliminado o error
+deactivate RP
+end
+alt [operación válida y sin errores]
+C -> U: confirmar()
+activate U
+U --> C: cambios guardados
+deactivate U
+else [restricción o error]
+C -> U: revertir()
+activate U
+U --> C: sin cambios
+deactivate U
+end
+C --> F: resultado
+deactivate C
+F --> E: 6. Informar resultado
+end
+end
+end
+end
+@enduml

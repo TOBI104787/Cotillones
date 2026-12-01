@@ -1,0 +1,106 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-02: Modificar producto
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaProducto" as F
+control "controlador: ControladorProducto" as C
+control "sesion: Sesion" as S
+participant "repoProducto: RepositorioProducto" as RP
+participant "repoCategoria: RepositorioCategoria" as RC
+entity "producto: Producto" as P
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta encontrar coincidencias o finalizar]
+E -> F: 1. Buscar producto por nombre
+F -> C: buscar_producto(nombre)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+C -> RP: buscar_por_nombre(cuit, nombre)
+activate RP
+RP --> C: productos: list[Producto]
+deactivate RP
+C --> F: productos
+deactivate C
+alt [FA1 — paso 2: sin coincidencias]
+F --> E: Informar que no se encontró; repetir búsqueda
+else [hay coincidencias]
+F --> E: 2. Mostrar resultados
+end
+end
+opt [se selecciona un resultado]
+E -> F: 3. Seleccionar producto
+F -> C: obtener_producto(id_producto)
+activate C
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto o None
+deactivate RP
+C --> F: producto o error
+deactivate C
+opt [producto disponible]
+F --> E: 4. Mostrar datos actuales
+loop [hasta validar los cambios o cancelar]
+E -> F: 5. Elegir nombre, precio, stock, categoría, imagen o mínimo habilitado
+E -> F: Ingresar nuevos valores de los campos seleccionados
+F -> C: validar_modificacion(id_producto, cambios)
+activate C
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto actual
+deactivate RP
+opt [se cambia a una categoría asignada]
+C -> RC: buscar_por_id(cuit, id_categoria)
+activate RC
+RC --> C: categoria o None
+deactivate RC
+end
+note right of C: Validar los valores nuevos sin alterar el objeto persistido.
+C --> F: validación correcta o error
+deactivate C
+alt [FA2 — paso 6: datos inválidos]
+F --> E: Indicar datos inválidos; volver al paso 5
+else [datos válidos]
+F --> E: 6. Mostrar cambios y solicitar confirmación
+end
+end
+opt [7. confirma cambios válidos]
+E -> F: Confirmar modificación
+F -> C: modificar_producto(id_producto, cambios)
+activate C
+C -> C: validar_modificacion(id_producto, cambios)
+activate C
+C --> C: sin error o excepción
+deactivate C
+alt [validación correcta]
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto actual
+deactivate RP
+C -> P: modificar_datos(cambios)
+activate P
+P --> C: sin error
+deactivate P
+C -> P: validar_datos()
+activate P
+P --> C: sin error
+deactivate P
+C -> RP: actualizar(producto)
+activate RP
+RP --> C: guardado o error
+deactivate RP
+note right of P: Solo se modifican los campos elegidos.\nSe conserva id_producto y el historial de ventas.
+end
+C --> F: producto actualizado o error
+deactivate C
+F --> E: 8. Informar resultado
+end
+end
+end
+@enduml

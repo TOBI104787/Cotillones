@@ -1,0 +1,136 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-19: Gestionar carrito
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaVenta" as F
+control "controlador: ControladorCarrito" as C
+control "sesion: Sesion" as S
+entity "carrito: Carrito" as B
+participant "repoProducto: RepositorioProducto" as RP
+entity "producto: Producto" as P
+entity "item: ItemCarrito" as I
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [mientras el usuario gestiona el carrito]
+ref over E, F: CU-04 — Buscar producto por nombre (FA1: sin coincidencias)\nO seleccionar producto ya incluido en el carrito
+E -> F: 2. Indicar cantidad o solicitar quitar producto
+alt [agregar o modificar cantidad]
+alt [agregar]
+F -> C: agregar_producto(id_producto, cantidad)
+activate C
+C -> S: obtener_carrito()
+activate S
+S --> C: carrito
+deactivate S
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto o None
+deactivate RP
+C -> B: obtener_cantidad(id_producto)
+activate B
+B --> C: cantidad_actual
+deactivate B
+opt [producto disponible y cantidad positiva]
+C -> P: hay_stock(cantidad_actual + cantidad)
+activate P
+P --> C: suficiente: bool
+deactivate P
+opt [stock suficiente]
+C -> B: agregar_producto(producto, cantidad)
+activate B
+B --> C: carrito actualizado
+deactivate B
+end
+end
+C --> F: carrito o error
+deactivate C
+else [modificar cantidad]
+F -> C: modificar_cantidad(id_producto, cantidad)
+activate C
+C -> S: obtener_carrito()
+activate S
+S --> C: carrito
+deactivate S
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+C -> RP: buscar_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto o None
+deactivate RP
+opt [producto incluido, disponible y cantidad positiva]
+C -> P: hay_stock(cantidad)
+activate P
+P --> C: suficiente: bool
+deactivate P
+opt [stock suficiente]
+C -> B: modificar_cantidad(producto, cantidad)
+activate B
+B --> C: carrito actualizado
+deactivate B
+end
+end
+C --> F: carrito o error
+deactivate C
+end
+else [quitar producto]
+F -> C: quitar_producto(id_producto)
+activate C
+C -> S: obtener_carrito()
+activate S
+S --> C: carrito
+deactivate S
+C -> B: obtener_cantidad(id_producto)
+activate B
+B --> C: cantidad_actual
+deactivate B
+opt [producto incluido]
+C -> B: quitar_producto(id_producto)
+activate B
+B --> C: carrito actualizado
+deactivate B
+end
+C --> F: carrito o error
+deactivate C
+end
+alt [FA2 — paso 3: cantidad inválida o stock insuficiente]
+F --> E: Informar error; corregir cantidad sin modificar carrito
+else [FA3 — paso 3: producto no disponible]
+F --> E: Seleccionar otro producto
+else [operación válida]
+F -> C: obtener_carrito()
+activate C
+C -> S: obtener_carrito()
+activate S
+S --> C: carrito
+deactivate S
+C -> B: calcular_total()
+activate B
+loop [por cada ítem del carrito]
+B -> I: calcular_subtotal()
+activate I
+I --> B: subtotal: Decimal
+deactivate I
+end
+B --> C: total: Decimal
+deactivate B
+C --> F: carrito y total calculado
+deactivate C
+F -> F: mostrar_carrito(carrito)
+activate F
+F --> F: carrito mostrado
+deactivate F
+F --> E: 5. Mostrar cantidades, subtotales y total
+end
+end
+note over E, P: El carrito es temporal. No se descuenta stock hasta CU-06.
+@enduml

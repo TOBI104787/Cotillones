@@ -1,0 +1,41 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-04: Buscar producto
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaProducto" as F
+control "controlador: ControladorProducto" as C
+control "sesion: Sesion" as S
+participant "repoProducto: RepositorioProducto" as RP
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [mientras se desea buscar]
+E -> F: 1. Ingresar nombre completo o parcial
+F -> C: buscar_producto(nombre)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+alt [FA1 — paso 2: nombre vacío]
+note right of C: Rechazar búsqueda sin nombre.
+else [nombre válido]
+C -> RP: buscar_por_nombre(cuit, nombre)
+activate RP
+RP --> C: productos
+deactivate RP
+end
+C --> F: resultados o error
+deactivate C
+alt [nombre vacío]
+F --> E: Solicitar nombre; repetir paso 1
+else [FA2 — paso 3: sin coincidencias]
+F --> E: Informar que no hay coincidencias
+else [hay coincidencias]
+F --> E: 3. Mostrar resultados
+end
+end
+@enduml

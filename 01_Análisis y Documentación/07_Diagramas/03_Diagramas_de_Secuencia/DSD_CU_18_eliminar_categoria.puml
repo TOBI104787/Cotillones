@@ -1,0 +1,160 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-18: Eliminar categoría
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaCategoria" as F
+control "controlador: ControladorCategoria" as C
+control "sesion: Sesion" as S
+participant "repoCategoria: RepositorioCategoria" as RC
+participant "repoProducto: RepositorioProducto" as RP
+participant "repoVenta: RepositorioVenta" as RV
+control "unidad: UnidadDeTrabajo" as U
+entity "producto: Producto" as P
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta encontrar coincidencias o finalizar]
+E -> F: 1. Buscar categoria por nombre
+F -> C: buscar_categoria(nombre)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+C -> RC: buscar_por_nombre(cuit, nombre)
+activate RC
+RC --> C: categorias: list[Categoria]
+deactivate RC
+C --> F: categorias
+deactivate C
+alt [FA1 — paso 2: sin coincidencias]
+F --> E: Informar que no se encontró; repetir búsqueda
+else [hay coincidencias]
+F --> E: 2. Mostrar resultados
+end
+end
+opt [se selecciona un resultado]
+E -> F: 3. Seleccionar categoria
+F -> C: obtener_categoria(id_categoria)
+activate C
+C -> RC: buscar_por_id(cuit, id_categoria)
+activate RC
+RC --> C: categoria o None
+deactivate RC
+C --> F: categoria o error
+deactivate C
+opt [categoría disponible]
+F -> C: consultar_productos_asociados(id_categoria)
+activate C
+C -> RP: buscar_por_categoria(cuit, id_categoria)
+activate RP
+RP --> C: productos
+deactivate RP
+C --> F: productos asociados
+deactivate C
+loop [hasta elegir opción válida o cancelar]
+alt [hay productos asociados]
+F -> F: solicitar_opcion_eliminacion()
+activate F
+F --> F: opcion: OpcionEliminacion
+deactivate F
+F --> E: 5. Ofrecer dejar sin categoría o eliminar todos
+E -> F: Elegir opción
+else [sin productos]
+note right of F: Continuar con DEJAR_SIN_CATEGORIA (no afecta productos).
+end
+F -> C: verificar_eliminacion(id_categoria, opcion)
+activate C
+C -> RP: buscar_por_categoria(cuit, id_categoria)
+activate RP
+RP --> C: productos
+deactivate RP
+opt [opcion = ELIMINAR_PRODUCTOS]
+loop [por cada producto asociado]
+C -> RV: existe_venta_con_producto(cuit, id_producto)
+activate RV
+RV --> C: asociado: bool
+deactivate RV
+end
+end
+C --> F: permitido: bool
+deactivate C
+alt [FA2 — paso 6: productos con ventas]
+F --> E: Impedir eliminación de productos; elegir dejarlos sin categoría o cancelar
+else [opción permitida]
+F --> E: 6. Mostrar consecuencias y pedir confirmación
+end
+end
+opt [7. confirma opción permitida]
+E -> F: Confirmar eliminación
+F -> C: eliminar_categoria(id_categoria, opcion)
+activate C
+C -> U: iniciar_transaccion()
+activate U
+U --> C: transacción activa
+deactivate U
+C -> RP: buscar_por_categoria(cuit, id_categoria)
+activate RP
+RP --> C: productos actuales
+deactivate RP
+note right of C: Revalidar dentro de la transacción y proteger las relaciones frente a cambios concurrentes.\nSi cambian las consecuencias confirmadas, abortar y solicitar nueva confirmación.
+C -> C: verificar_eliminacion(id_categoria, opcion)
+activate C
+C --> C: permitido
+deactivate C
+alt [opción aún válida y consecuencias confirmadas]
+loop [por cada producto asociado]
+C -> RP: bloquear_por_id(cuit, id_producto)
+activate RP
+RP --> C: producto bloqueado
+deactivate RP
+alt [DEJAR_SIN_CATEGORIA]
+C -> P: quitar_categoria()
+activate P
+P --> C: categoria = None
+deactivate P
+C -> RP: actualizar(producto)
+activate RP
+RP --> C: guardado o error
+deactivate RP
+else [ELIMINAR_PRODUCTOS]
+C -> RV: existe_venta_con_producto(cuit, id_producto)
+activate RV
+RV --> C: asociado: bool
+deactivate RV
+opt [sin ventas]
+C -> RP: eliminar(cuit, id_producto)
+activate RP
+RP --> C: eliminado o error
+deactivate RP
+end
+end
+end
+opt [todos los cambios de productos correctos]
+C -> RC: eliminar(cuit, id_categoria)
+activate RC
+RC --> C: eliminado o error
+deactivate RC
+end
+end
+alt [todos los cambios válidos y sin errores]
+C -> U: confirmar()
+activate U
+U --> C: cambios guardados
+deactivate U
+else [FA3 — paso 8: error o restricción]
+C -> U: revertir()
+activate U
+U --> C: sin cambios
+deactivate U
+end
+C --> F: resultado
+deactivate C
+F --> E: 8. Informar resultado
+end
+end
+end
+@enduml

@@ -1,0 +1,130 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDiagrama Entidad-Relación — MariaDB
+skinparam shadowing false
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor White
+skinparam classBorderColor #455A64
+skinparam ArrowColor #455A64
+skinparam nodesep 50
+skinparam ranksep 55
+hide circle
+hide methods
+
+entity "provincia" as provincia {
+  * id_provincia : INT <<PK>>
+  --
+  * nombre : VARCHAR(45) <<UQ>>
+}
+entity "localidad" as localidad {
+  * id_localidad : INT <<PK>>
+  --
+  * nombre : VARCHAR(45)
+  * id_provincia : INT <<FK>>
+}
+entity "negocio" as negocio {
+  * cuit : CHAR(11) <<PK>>
+  --
+  * nombre : VARCHAR(45)
+  * direccion : VARCHAR(100)
+  * clave_de_acceso_hash : VARCHAR(255)
+  * id_localidad : INT <<FK>>
+}
+entity "administradores_del_sistema" as administradores {
+  * dni : VARCHAR(8) <<PK>>
+  --
+  * nombre : VARCHAR(45)
+  * apellido : VARCHAR(45)
+  correo_electronico : VARCHAR(254)
+  telefono : VARCHAR(20)
+  * nombre_de_usuario : VARCHAR(45) <<UQ>>
+  * contrasena_hash : VARCHAR(255)
+  * negocio_cuit : CHAR(11) <<FK>>
+}
+entity "trabajadores_del_negocio" as trabajadores {
+  * dni : VARCHAR(8) <<PK>>
+  --
+  * nombre : VARCHAR(45)
+  * apellido : VARCHAR(45)
+  correo_electronico : VARCHAR(254)
+  telefono : VARCHAR(20)
+  * nombre_de_usuario : VARCHAR(45) <<UQ>>
+  * contrasena_hash : VARCHAR(255)
+  * negocio_cuit : CHAR(11) <<FK>>
+}
+entity "categorias" as categorias {
+  * id_categoria : INT <<PK>>
+  --
+  * nombre : VARCHAR(45)
+  imagen : LONGBLOB
+  * negocio_cuit : CHAR(11) <<FK>>
+}
+entity "productos" as productos {
+  * id_producto : INT <<PK>>
+  --
+  * nombre : VARCHAR(45)
+  * precio : DECIMAL(12,2)
+  * stock : INT UNSIGNED
+  * stock_minimo : INT UNSIGNED
+  imagen : LONGBLOB
+  id_categoria : INT <<FK>>
+  * negocio_cuit : CHAR(11) <<FK>>
+}
+entity "ventas" as ventas {
+  * id_venta : INT <<PK>>
+  --
+  * fecha : DATETIME
+  * total : DECIMAL(14,2)
+  * negocio_cuit : CHAR(11) <<FK>>
+  administrador_dni : VARCHAR(8) <<FK>>
+  trabajador_dni : VARCHAR(8) <<FK>>
+}
+entity "detalle_venta" as detalle {
+  * id_detalle : INT <<PK>>
+  --
+  * id_venta : INT <<FK>>
+  * id_producto : INT <<FK>>
+  * nombre_producto : VARCHAR(45)
+  * cantidad : INT UNSIGNED
+  * precio_unitario : DECIMAL(12,2)
+  * subtotal : DECIMAL(14,2)
+}
+entity "gastos" as gastos {
+  * id_gasto : INT <<PK>>
+  --
+  * descripcion : VARCHAR(255)
+  * fecha : DATE
+  * monto : DECIMAL(14,2)
+  * negocio_cuit : CHAR(11) <<FK>>
+}
+
+provincia ||--o{ localidad
+localidad ||--o{ negocio
+negocio ||--o{ administradores
+negocio ||--o{ trabajadores
+negocio ||--o{ categorias
+negocio ||--o{ productos
+categorias |o--o{ productos
+negocio ||--o{ ventas
+administradores |o--o{ ventas
+trabajadores |o--o{ ventas
+ventas ||--|{ detalle
+productos ||--o{ detalle
+negocio ||--o{ gastos
+
+note right of ventas
+  Exactamente uno de los dos DNI
+  debe estar presente (XOR).
+  El usuario pertenece al negocio.
+end note
+note right of productos
+  id_categoria admite NULL.
+  Si existe categoría, debe pertenecer
+  al mismo negocio que el producto.
+end note
+legend bottom
+  PK = clave primaria | FK = clave foránea | UQ = único
+  * = obligatorio (NOT NULL)
+  Correo y teléfono: opcionalidad propuesta, por confirmar.
+endlegend
+@enduml

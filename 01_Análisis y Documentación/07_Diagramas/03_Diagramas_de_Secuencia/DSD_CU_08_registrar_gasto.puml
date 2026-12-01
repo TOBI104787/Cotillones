@@ -1,0 +1,59 @@
+@startuml
+title Sistema de Gestión para Cotillones\nDSD — CU-08: Registrar gasto
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+actor "Empleado o responsable\ndel negocio" as E
+boundary "pantalla: PantallaGasto" as F
+control "controlador: ControladorGasto" as C
+control "sesion: Sesion" as S
+participant "repoGasto: RepositorioGasto" as RG
+entity "gasto: Gasto" as G
+note over E, C: Precondición: sesión iniciada y permiso correspondiente.
+note right of C: Toda operación se limita al negocio de la sesión.\nLos métodos del controlador vuelven a comprobar permisos.
+loop [hasta validar o desistir]
+E -> F: 1. Ingresar descripción, fecha y monto
+F -> C: validar_registro(datos)
+activate C
+C -> S: obtener_usuario()
+activate S
+S --> C: usuario (negocio)
+deactivate S
+note right of C: Comprobar campos obligatorios, fecha y monto > 0.
+C --> F: validación correcta o error
+deactivate C
+alt [FA1 — paso 2: faltan datos]
+F --> E: Indicar campos faltantes; completar
+else [FA2 — paso 2: fecha o monto inválido]
+F --> E: Informar error; corregir los datos
+else [datos válidos]
+F --> E: 3. Mostrar datos y pedir confirmación
+end
+end
+opt [4. confirma datos válidos]
+E -> F: Confirmar registro
+F -> C: registrar_gasto(datos)
+activate C
+C -> C: validar_registro(datos)
+activate C
+C --> C: sin error o excepción
+deactivate C
+alt [validación correcta]
+create G
+C -> G: <<create>> Gasto(descripcion, fecha, monto, negocio)
+C -> G: validar_datos()
+activate G
+G --> C: sin error
+deactivate G
+C -> RG: guardar(gasto)
+activate RG
+RG --> C: id_gasto o error
+deactivate RG
+end
+C --> F: gasto registrado o error
+deactivate C
+F --> E: 5. Informar resultado
+end
+@enduml
